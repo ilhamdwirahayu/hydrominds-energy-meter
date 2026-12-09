@@ -1,0 +1,216 @@
+[
+  {
+    "id": "hm",
+    "type": "tab",
+    "label": "HydroMinds Energy Meter",
+    "disabled": false,
+    "info": "Single device MVP"
+  },
+  {
+    "id": "Ingestin",
+    "type": "http in",
+    "z": "hm",
+    "name": "POST /meter",
+    "url": "/meter",
+    "method": "post",
+    "upload": false,
+    "swaggerDoc": "",
+    "x": 150,
+    "y": 102,
+    "wires": [
+      [
+        "Ingestfn"
+      ]
+    ]
+  },
+  {
+    "id": "Ingestfn",
+    "type": "function",
+    "z": "hm",
+    "name": "Ingest",
+    "func": "msg.headers={'Content-Type':'application/json','Cache-Control':'no-store'};\nconst p=msg.payload; const fields=['voltage','current','power','energy','frequency','pf'];\nif(!p || p.device_id!=='HM-001' || !fields.every(k=>typeof p[k]==='number' && Number.isFinite(p[k]) && p[k]>=0) || p.pf>1 || p.voltage<=0 || p.frequency<=0){msg.statusCode=400;msg.payload={error:'invalid measurement'};return msg;}\nconst sample={device_id:p.device_id,receivedAt:Date.now()};for(const k of fields)sample[k]=p[k];\nlet h=flow.get('history')||[];h.push(sample);flow.set('history',h.slice(-120));flow.set('latest',sample);msg.statusCode=200;msg.payload={ok:true};return msg;",
+    "outputs": 1,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 400,
+    "y": 102,
+    "wires": [
+      [
+        "Ingestout"
+      ]
+    ]
+  },
+  {
+    "id": "Ingestout",
+    "type": "http response",
+    "z": "hm",
+    "name": "Response",
+    "statusCode": "",
+    "headers": {},
+    "x": 820,
+    "y": 102,
+    "wires": []
+  },
+  {
+    "id": "Latestin",
+    "type": "http in",
+    "z": "hm",
+    "name": "GET /api/latest",
+    "url": "/api/latest",
+    "method": "get",
+    "upload": false,
+    "swaggerDoc": "",
+    "x": 150,
+    "y": 168,
+    "wires": [
+      [
+        "Latestfn"
+      ]
+    ]
+  },
+  {
+    "id": "Latestfn",
+    "type": "function",
+    "z": "hm",
+    "name": "Latest",
+    "func": "const latest=flow.get('latest')||null;msg.headers={'Cache-Control':'no-store','Content-Type':'application/json'};msg.payload={latest,online:!!latest && Date.now()-latest.receivedAt<20000,history:flow.get('history')||[]};return msg;",
+    "outputs": 1,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 400,
+    "y": 168,
+    "wires": [
+      [
+        "Latestout"
+      ]
+    ]
+  },
+  {
+    "id": "Latestout",
+    "type": "http response",
+    "z": "hm",
+    "name": "Response",
+    "statusCode": "",
+    "headers": {},
+    "x": 820,
+    "y": 168,
+    "wires": []
+  },
+  {
+    "id": "Dashboardin",
+    "type": "http in",
+    "z": "hm",
+    "name": "GET /",
+    "url": "/",
+    "method": "get",
+    "upload": false,
+    "swaggerDoc": "",
+    "x": 150,
+    "y": 234,
+    "wires": [
+      [
+        "Dashboardfn"
+      ]
+    ]
+  },
+  {
+    "id": "Dashboardfn",
+    "type": "function",
+    "z": "hm",
+    "name": "Dashboard",
+    "func": "msg.headers={'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store'};return msg;",
+    "outputs": 1,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 400,
+    "y": 234,
+    "wires": [
+      [
+        "Dashboardtpl"
+      ]
+    ]
+  },
+  {
+    "id": "Dashboardtpl",
+    "type": "template",
+    "z": "hm",
+    "name": "Dashboard HTML",
+    "field": "payload",
+    "fieldType": "msg",
+    "format": "html",
+    "syntax": "plain",
+    "template": "<!doctype html><html lang=\"id\"><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>HydroMinds Energy Meter</title><style>\n*{box-sizing:border-box}body{margin:0;background:#eff5f7;color:#163447;font:16px system-ui,sans-serif}main{max-width:1020px;margin:auto;padding:26px 18px}header{display:flex;justify-content:space-between;gap:12px;align-items:center;flex-wrap:wrap}h1{margin:0;font-size:28px}small{color:#526e7c}#status{padding:8px 12px;border-radius:8px;background:#dfe9ee;font-weight:600}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin:24px 0}.tile,section{background:white;border:1px solid #d7e3e9;border-radius:12px;padding:18px}.tile strong{display:block;font-size:30px;margin:10px 0 0}.tile span{color:#526e7c}section h2{font-size:17px;margin:0 0 8px}svg{width:100%;height:auto}footer{margin-top:18px;color:#526e7c;font-size:13px}</style><main><header><div><small>HYDROMINDS / ELECTRICAL MONITORING</small><h1>Energy Meter</h1><small id=\"stamp\">Belum ada data</small></div><div id=\"status\">Menunggu data</div></header><div class=\"grid\" id=\"tiles\"></div><section><h2>Tren daya aktif (W)</h2><small id=\"scale\">Riwayat sementara, hingga 120 sampel</small><svg viewBox=\"0 0 700 180\" role=\"img\" aria-label=\"Grafik daya aktif\"><path d=\"M12 12V164H688\" fill=\"none\" stroke=\"#b8ccd5\"/><polyline id=\"line\" fill=\"none\" stroke=\"#087f8c\" stroke-width=\"3\" stroke-linejoin=\"round\"/></svg></section><footer>Prototipe | Data terakhir dari perangkat, bukan nilai simulasi. Riwayat RAM dapat hilang ketika server restart.</footer></main><script>\nconst fields=[['voltage','Tegangan','V',1],['current','Arus','A',3],['power','Daya aktif','W',1],['energy','Energi','kWh',3],['frequency','Frekuensi','Hz',1],['pf','Faktor daya','',2]];\nfor(const [key,label,unit] of fields){const d=document.createElement('div');d.className='tile';d.innerHTML='<span>'+label+'</span><strong id=\"'+key+'\">\u2014</strong><span>'+unit+'</span>';document.getElementById('tiles').appendChild(d);}\nasync function update(){try{const r=await fetch('/api/latest',{cache:'no-store'});if(!r.ok)throw Error(r.status);const a=await r.json();const v=a.latest;document.getElementById('status').textContent=!v?'Menunggu data':a.online?'ONLINE':'OFFLINE / data lama';document.getElementById('status').style.background=a.online?'#ccecdf':'#dfe9ee';document.getElementById('stamp').textContent=v?'Update: '+new Date(v.receivedAt).toLocaleString('id-ID',{timeZone:'Asia/Jakarta'})+' WIB':'Belum ada data';for(const [k,l,u,n] of fields)document.getElementById(k).textContent=v&&Number.isFinite(v[k])?v[k].toFixed(n):'\u2014';const h=a.history||[],max=Math.max(1,...h.map(x=>x.power));document.getElementById('line').setAttribute('points',h.map((x,i)=>(12+i*676/Math.max(1,h.length-1))+','+(164-150*x.power/max)).join(' '));document.getElementById('scale').textContent='0\u2013'+max.toFixed(1)+' W | '+h.length+' sampel';}catch(e){document.getElementById('status').textContent='SERVER TIDAK TERHUBUNG';}finally{setTimeout(update,5000)}}update();</script></html>",
+    "output": "str",
+    "x": 610,
+    "y": 234,
+    "wires": [
+      [
+        "Dashboardout"
+      ]
+    ]
+  },
+  {
+    "id": "Dashboardout",
+    "type": "http response",
+    "z": "hm",
+    "name": "Response",
+    "statusCode": "",
+    "headers": {},
+    "x": 820,
+    "y": 234,
+    "wires": []
+  },
+  {
+    "id": "Healthin",
+    "type": "http in",
+    "z": "hm",
+    "name": "GET /health",
+    "url": "/health",
+    "method": "get",
+    "upload": false,
+    "swaggerDoc": "",
+    "x": 150,
+    "y": 322,
+    "wires": [
+      [
+        "Healthfn"
+      ]
+    ]
+  },
+  {
+    "id": "Healthfn",
+    "type": "function",
+    "z": "hm",
+    "name": "Health",
+    "func": "msg.payload={ok:true};return msg;",
+    "outputs": 1,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 400,
+    "y": 322,
+    "wires": [
+      [
+        "Healthout"
+      ]
+    ]
+  },
+  {
+    "id": "Healthout",
+    "type": "http response",
+    "z": "hm",
+    "name": "Response",
+    "statusCode": "",
+    "headers": {},
+    "x": 820,
+    "y": 322,
+    "wires": []
+  }
+]
