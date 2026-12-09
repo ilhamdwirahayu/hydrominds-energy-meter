@@ -1,12 +1,12 @@
 {
   "name": "hydrominds-mvp",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "private": true,
   "engines": {
     "node": "22.x"
   },
   "scripts": {
-    "start": "node-red --userDir . --settings settings.js flows.json"
+    "start": "node ./node_modules/node-red/red.js --userDir . --settings settings.js flows.json"
   },
   "dependencies": {
     "node-red": "4.1.0"
